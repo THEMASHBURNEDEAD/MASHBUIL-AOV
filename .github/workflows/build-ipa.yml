@@ -1,0 +1,52 @@
+name: Build MASHIOS VIETNAM IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Unzip builder source
+        run: |
+          ZIP_FILE=$(ls -1 *.zip | head -n 1)
+          echo "Using zip: $ZIP_FILE"
+          unzip -o "$ZIP_FILE" -x ".github/*"
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned .app (arm64 iOS)
+        run: |
+          xcodebuild \
+            -project MASHIOS_VIETNAM.xcodeproj \
+            -scheme MASHIOS_VIETNAM \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            clean build
+
+      - name: Package MASHIOS_VIETNAM.ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/MASHIOS_VIETNAM.app Payload/
+          zip -r -9 MASHIOS_VIETNAM.ipa Payload
+          ls -lh MASHIOS_VIETNAM.ipa
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MASHIOS_VIETNAM_IPA
+          path: MASHIOS_VIETNAM.ipa
